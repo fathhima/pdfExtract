@@ -1,6 +1,6 @@
-import type { AuthAdapter, AuthUser } from '@/lib/auth/types'
+import type { AuthAdapter, AuthUser } from "@/lib/auth/types";
 
-const STORAGE_KEY = 'pagecut.dev-session'
+const STORAGE_KEY = "pdfExtract.dev-session";
 
 /**
  * Placeholder used until Auth.js + Google is integrated. It provides NO security:
@@ -12,25 +12,25 @@ export const developmentAuthAdapter: AuthAdapter = {
 
   async getSession() {
     try {
-      const raw = window.sessionStorage.getItem(STORAGE_KEY)
-      return raw ? (JSON.parse(raw) as AuthUser) : null
+      const raw = window.sessionStorage.getItem(STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as AuthUser) : null;
     } catch {
-      return null
+      return null;
     }
   },
 
   async signIn() {
     const user: AuthUser = {
-      id: 'development-user',
-      name: 'Development User',
-      email: 'dev@localhost',
+      id: "development-user",
+      name: "Development User",
+      email: "dev@localhost",
       image: null,
-    }
-    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(user))
-    return user
+    };
+    window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(user));
+    return user;
   },
 
   async signOut() {
-    window.sessionStorage.removeItem(STORAGE_KEY)
+    window.sessionStorage.removeItem(STORAGE_KEY);
   },
-}
+};
