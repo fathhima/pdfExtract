@@ -3,10 +3,11 @@ import cors from '@fastify/cors'
 import multipart from '@fastify/multipart'
 import Fastify from 'fastify'
 import { env } from './config/env.js'
+import { pdfRoutes } from './routes/pdf.routes.js'
 
 function toErrorResponse(error: unknown) {
   const record = error !== null && typeof error === 'object'
-    ? (error as { statusCode?: unknown; code?: unknown; message?: unknown })
+    ? (error as { statusCode?: unknown; code?: unknown; message?: unknown; details?: unknown })
     : {}
   const candidateStatusCode = record.statusCode
   const statusCode = typeof candidateStatusCode === 'number' && candidateStatusCode >= 400 && candidateStatusCode < 600
@@ -15,12 +16,15 @@ function toErrorResponse(error: unknown) {
   const message = typeof record.message === 'string' ? record.message : 'Request failed.'
   const code = typeof record.code === 'string' ? record.code : undefined
 
+  const body = {
+    message: statusCode >= 500 ? 'Internal server error.' : message,
+    code: code ?? (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'),
+    ...(record.details === undefined ? {} : { details: record.details }),
+  }
+
   return {
     statusCode,
-    body: {
-      message: statusCode >= 500 ? 'Internal server error.' : message,
-      code: code ?? (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR'),
-    },
+    body,
   }
 }
 
@@ -44,6 +48,8 @@ export async function buildApp() {
       fileSize: env.MAX_FILE_SIZE,
     },
   })
+
+  await app.register(pdfRoutes, { prefix: '/api/pdfs' })
 
   app.get('/health', async () => ({ status: 'ok' as const }))
 
