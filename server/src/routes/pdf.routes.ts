@@ -1,8 +1,10 @@
-import { createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import type { FastifyPluginAsync } from 'fastify'
+import { isValidObjectId } from 'mongoose'
 import { PDFDocument } from 'pdf-lib'
+import { z } from 'zod'
 import { requireAuth } from '../middleware/auth.js'
 import { PdfDocumentModel } from '../models/pdf-document.model.js'
 import {
@@ -14,6 +16,19 @@ import {
   moveTemporaryFile,
 } from '../utils/file-storage.js'
 import { HttpError } from '../utils/http-error.js'
+
+const documentIdSchema = z.string().refine(isValidObjectId, 'Document id must be a valid MongoDB id.')
+
+const extractRequestSchema = z.object({
+  pages: z
+    .array(z.number().int().positive())
+    .min(1, 'Select at least one page.')
+    .superRefine((pages, context) => {
+      if (new Set(pages).size !== pages.length) {
+        context.addIssue({ code: z.ZodIssueCode.custom, message: 'Duplicate pages are not allowed.' })
+      }
+    }),
+})
 
 function isPasswordProtectedPdfError(error: unknown) {
   if (!(error instanceof Error)) return false
@@ -46,6 +61,54 @@ async function removeFileAfterFailure(filePath: string | null, log: { error: (da
   } catch (error) {
     log.error({ err: error, filePath }, 'Could not clean up failed upload')
   }
+}
+
+async function findOwnedDocument(documentId: string, ownerId: string) {
+  const document = await PdfDocumentModel.findOne({ _id: documentId, ownerId }).exec()
+  if (!document) {
+    // A 404 prevents revealing whether an id belongs to another account.
+    throw new HttpError(404, 'PDF_NOT_FOUND', 'The PDF was not found.')
+  }
+  return document
+}
+
+async function storedPdfPath(storageKey: string) {
+  const filePath = finalPathFor(storageKey)
+  try {
+    const fileStats = await stat(filePath)
+    if (!fileStats.isFile()) throw new Error('Stored PDF path is not a file.')
+    return filePath
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      throw new HttpError(410, 'PDF_FILE_MISSING', 'The original PDF file is no longer available.')
+    }
+    throw error
+  }
+}
+
+function validateDocumentId(value: unknown) {
+  const parsed = documentIdSchema.safeParse(value)
+  if (!parsed.success) {
+    throw new HttpError(400, 'INVALID_DOCUMENT_ID', 'The PDF id is invalid.', parsed.error.flatten())
+  }
+  return parsed.data
+}
+
+function contentDisposition(disposition: 'attachment' | 'inline', filename: string) {
+  const fallback = filename
+    .replace(/[\\"\r\n]/g, '_')
+    .replace(/[^\x20-\x7e]/g, '_')
+    .trim() || 'document.pdf'
+  const encodedFilename = encodeURIComponent(filename).replace(/[!'()*]/g, (character) =>
+    `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+
+  return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encodedFilename}`
+}
+
+function extractedFilename(originalName: string) {
+  const basename = originalName.replace(/\.pdf$/i, '').trim() || 'document'
+  return `${basename}-extracted.pdf`
 }
 
 export const pdfRoutes: FastifyPluginAsync = async (app) => {
@@ -121,5 +184,65 @@ export const pdfRoutes: FastifyPluginAsync = async (app) => {
       await removeFileAfterFailure(finalPath, request.log)
       throw error
     }
+  })
+
+  app.get('/:id', { preHandler: requireAuth }, async (request, reply) => {
+    const documentId = validateDocumentId((request.params as { id?: unknown }).id)
+    const document = await findOwnedDocument(documentId, request.auth.userId)
+    const filePath = await storedPdfPath(document.storageKey)
+
+    return reply
+      .type('application/pdf')
+      .header('Content-Disposition', contentDisposition('inline', document.originalName))
+      .send(createReadStream(filePath))
+  })
+
+  app.post('/:id/extract', { preHandler: requireAuth }, async (request, reply) => {
+    const documentId = validateDocumentId((request.params as { id?: unknown }).id)
+    const parsedBody = extractRequestSchema.safeParse(request.body)
+    if (!parsedBody.success) {
+      throw new HttpError(
+        400,
+        'INVALID_EXTRACT_REQUEST',
+        'Provide a non-empty, unique list of positive page numbers.',
+        parsedBody.error.flatten(),
+      )
+    }
+
+    const document = await findOwnedDocument(documentId, request.auth.userId)
+    const outOfRangePages = parsedBody.data.pages.filter((page) => page > document.pageCount)
+    if (outOfRangePages.length > 0) {
+      throw new HttpError(
+        400,
+        'PAGE_OUT_OF_RANGE',
+        'One or more selected pages do not exist in this PDF.',
+        { pageCount: document.pageCount, pages: outOfRangePages },
+      )
+    }
+
+    const filePath = await storedPdfPath(document.storageKey)
+    let sourcePdf: PDFDocument
+    try {
+      sourcePdf = await PDFDocument.load(await readFile(filePath))
+    } catch (error) {
+      if (isPasswordProtectedPdfError(error)) {
+        throw new HttpError(422, 'PASSWORD_PROTECTED_PDF', 'Password-protected PDFs are not supported.')
+      }
+      throw new HttpError(422, 'INVALID_STORED_PDF', 'The stored PDF can no longer be processed.')
+    }
+
+    const outputPdf = await PDFDocument.create()
+    const copiedPages = await outputPdf.copyPages(
+      sourcePdf,
+      parsedBody.data.pages.map((page) => page - 1),
+    )
+    copiedPages.forEach((page) => outputPdf.addPage(page))
+
+    const output = Buffer.from(await outputPdf.save())
+    const outputFilename = extractedFilename(document.originalName)
+    return reply
+      .type('application/pdf')
+      .header('Content-Disposition', contentDisposition('attachment', outputFilename))
+      .send(output)
   })
 }
