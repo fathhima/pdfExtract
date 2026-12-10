@@ -1,7 +1,6 @@
 'use client'
 
 import { useState } from 'react'
-import { useRouter } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAuth } from '@/lib/auth/auth-provider'
@@ -41,7 +40,6 @@ export function GoogleSignInButton({
   size?: 'default' | 'lg'
   className?: string
 }) {
-  const router = useRouter()
   const { signIn } = useAuth()
   const [pending, setPending] = useState(false)
 
@@ -49,7 +47,6 @@ export function GoogleSignInButton({
     setPending(true)
     try {
       await signIn('google', callbackUrl)
-      router.push(callbackUrl)
     } finally {
       setPending(false)
     }

@@ -10,10 +10,3 @@ export interface AuthSession {
   user: AuthUser | null
   status: 'loading' | 'authenticated' | 'unauthenticated'
 }
-
-export interface AuthAdapter {
-  isDevelopment: boolean
-  getSession: () => Promise<AuthUser | null>
-  signIn: (provider: 'google', callbackUrl?: string) => Promise<AuthUser | null>
-  signOut: (callbackUrl?: string) => Promise<void>
-}

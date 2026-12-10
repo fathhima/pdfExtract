@@ -1,11 +1,9 @@
-export const MAX_PDF_SIZE_BYTES = 50 * 1024 * 1024
-
-export function validatePdfFile(file: File): string | null {
+export function validatePdfFile(file: File, maxFileSize?: number): string | null {
   const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')
   if (!isPdf) return 'Only PDF files are supported.'
   if (file.size === 0) return 'This file is empty.'
-  if (file.size > MAX_PDF_SIZE_BYTES) {
-    return `This file is larger than ${formatBytes(MAX_PDF_SIZE_BYTES)}.`
+  if (maxFileSize !== undefined && file.size > maxFileSize) {
+    return `This file is larger than ${formatBytes(maxFileSize)}.`
   }
   return null
 }

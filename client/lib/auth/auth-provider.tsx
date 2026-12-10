@@ -1,8 +1,8 @@
 'use client'
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import { developmentAuthAdapter } from '@/lib/auth/development-adapter'
-import type { AuthAdapter, AuthSession, AuthUser } from '@/lib/auth/types'
+import { createContext, useCallback, useContext, useMemo } from 'react'
+import { SessionProvider, signIn as authJsSignIn, signOut as authJsSignOut, useSession } from 'next-auth/react'
+import type { AuthSession, AuthUser } from '@/lib/auth/types'
 
 interface AuthContextValue extends AuthSession {
   isDevelopmentSession: boolean
@@ -12,57 +12,48 @@ interface AuthContextValue extends AuthSession {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
-/**
- * Swap `adapter` for an Auth.js-backed implementation (e.g. wrapping `next-auth/react`)
- * once Google sign-in is wired up. Components only depend on `useAuth()`.
- */
-export function AuthProvider({
-  children,
-  adapter = developmentAuthAdapter,
-}: {
-  children: React.ReactNode
-  adapter?: AuthAdapter
-}) {
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [status, setStatus] = useState<AuthSession['status']>('loading')
+function AuthContextProvider({ children }: { children: React.ReactNode }) {
+  const { data: session, status } = useSession()
 
-  useEffect(() => {
-    let active = true
-    adapter.getSession().then((sessionUser) => {
-      if (!active) return
-      setUser(sessionUser)
-      setStatus(sessionUser ? 'authenticated' : 'unauthenticated')
-    })
-    return () => {
-      active = false
+  const user = useMemo<AuthUser | null>(() => {
+    if (!session?.user?.id) return null
+    return {
+      id: session.user.id,
+      name: session.user.name ?? 'User',
+      email: session.user.email ?? '',
+      image: session.user.image,
     }
-  }, [adapter])
+  }, [session])
 
   const signIn = useCallback<AuthContextValue['signIn']>(
     async (provider = 'google', callbackUrl) => {
-      setStatus('loading')
-      const sessionUser = await adapter.signIn(provider, callbackUrl)
-      setUser(sessionUser)
-      setStatus(sessionUser ? 'authenticated' : 'unauthenticated')
+      await authJsSignIn(provider, { redirectTo: callbackUrl ?? '/dashboard' })
     },
-    [adapter],
+    [],
   )
 
   const signOut = useCallback<AuthContextValue['signOut']>(
     async (callbackUrl) => {
-      await adapter.signOut(callbackUrl)
-      setUser(null)
-      setStatus('unauthenticated')
+      await authJsSignOut({ redirectTo: callbackUrl ?? '/' })
     },
-    [adapter],
+    [],
   )
 
   const value = useMemo(
-    () => ({ user, status, signIn, signOut, isDevelopmentSession: adapter.isDevelopment }),
-    [user, status, signIn, signOut, adapter.isDevelopment],
+    () => ({ user, status: status as AuthSession['status'], signIn, signOut, isDevelopmentSession: false }),
+    [user, status, signIn, signOut],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+/** Makes the server-managed Auth.js session available to client components. */
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <SessionProvider>
+      <AuthContextProvider>{children}</AuthContextProvider>
+    </SessionProvider>
+  )
 }
 
 export function useAuth() {

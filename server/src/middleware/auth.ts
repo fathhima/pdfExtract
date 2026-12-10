@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify'
-import { env } from '../config/env.js'
+import { getDatabase } from '../db/connection.js'
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -9,20 +9,34 @@ declare module 'fastify' {
   }
 }
 
+interface AuthSessionRecord {
+  sessionToken: string
+  userId: { toString(): string }
+  expires: Date
+}
+
+function unauthorized(reply: FastifyReply) {
+  return reply.status(401).send({
+    message: 'Authentication is required.',
+    code: 'UNAUTHENTICATED',
+  })
+}
+
 /**
- * Temporary Phase 3 authentication boundary.
- *
- * It intentionally matches the id used by the frontend development adapter.
- * Phase 5 will replace its internals with Auth.js session validation, while
- * routes can continue to depend on request.auth.userId unchanged.
+ * Verifies Auth.js database sessions created by the Next.js application.
+ * Auth.js keeps only an opaque token in the HttpOnly cookie; this middleware
+ * resolves that token against MongoDB and exposes its stable Auth.js user id.
  */
 export async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
-  if (env.NODE_ENV === 'production') {
-    return reply.status(503).send({
-      message: 'Authentication has not been configured for production.',
-      code: 'AUTH_NOT_CONFIGURED',
-    })
-  }
+  const sessionToken =
+    request.cookies['authjs.session-token'] ?? request.cookies['__Secure-authjs.session-token']
+  if (!sessionToken) return unauthorized(reply)
 
-  request.auth = { userId: 'development-user' }
+  const session = await getDatabase().collection<AuthSessionRecord>('sessions').findOne({
+    sessionToken,
+    expires: { $gt: new Date() },
+  })
+  if (!session) return unauthorized(reply)
+
+  request.auth = { userId: session.userId.toString() }
 }

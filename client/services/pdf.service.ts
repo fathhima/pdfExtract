@@ -1,4 +1,4 @@
-import { ApiError, requestBinary, uploadMultipart } from '@/services/api'
+import { ApiError, requestBinary, requestJson, uploadMultipart } from '@/services/api'
 import type {
   ExtractPdfRequest,
   PdfBinary,
@@ -48,6 +48,10 @@ function validatePages(pages: number[]) {
 }
 
 export const pdfService = {
+  getConfig() {
+    return requestJson<{ maxFileSize: number }>('/api/pdfs/config')
+  },
+
   async upload(file: File, options?: UploadOptions): Promise<UploadPdfResponse> {
     const formData = new FormData()
     formData.append('file', file, file.name)

@@ -14,7 +14,7 @@ export type UploadState =
   | { status: 'success'; file: File; document: PdfDocumentMeta }
   | { status: 'error'; file: File | null; message: string; canPreviewLocally: boolean }
 
-export function usePdfUpload() {
+export function usePdfUpload(maxFileSize?: number) {
   const router = useRouter()
   const [state, setState] = useState<UploadState>({ status: 'idle' })
   const abortRef = useRef<AbortController | null>(null)
@@ -23,7 +23,7 @@ export function usePdfUpload() {
 
   const upload = useCallback(
     async (file: File) => {
-      const validationError = validatePdfFile(file)
+      const validationError = validatePdfFile(file, maxFileSize)
       if (validationError) {
         setState({ status: 'error', file, message: validationError, canPreviewLocally: false })
         return
@@ -63,7 +63,7 @@ export function usePdfUpload() {
         if (abortRef.current === controller) abortRef.current = null
       }
     },
-    [router],
+    [router, maxFileSize],
   )
 
   const cancel = useCallback(() => abortRef.current?.abort(), [])

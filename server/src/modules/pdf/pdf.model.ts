@@ -1,4 +1,4 @@
-import { model, models, Schema, type HydratedDocument, type Model } from 'mongoose'
+import mongoose, { type HydratedDocument, type Model } from 'mongoose'
 
 export interface PdfDocumentFields {
   /** Auth.js user id. Every document query will include this value. */
@@ -16,7 +16,7 @@ export interface PdfDocumentFields {
 
 export type PdfDocument = HydratedDocument<PdfDocumentFields>
 
-const pdfDocumentSchema = new Schema<PdfDocumentFields>(
+const pdfDocumentSchema = new mongoose.Schema<PdfDocumentFields>(
   {
     ownerId: { type: String, required: true, index: true },
     originalName: { type: String, required: true, trim: true, maxlength: 255 },
@@ -34,5 +34,5 @@ const pdfDocumentSchema = new Schema<PdfDocumentFields>(
 pdfDocumentSchema.index({ ownerId: 1, createdAt: -1 })
 
 export const PdfDocumentModel =
-  (models.PdfDocument as Model<PdfDocumentFields> | undefined) ??
-  model<PdfDocumentFields>('PdfDocument', pdfDocumentSchema)
+  (mongoose.models.PdfDocument as Model<PdfDocumentFields> | undefined) ??
+  mongoose.model<PdfDocumentFields>('PdfDocument', pdfDocumentSchema)

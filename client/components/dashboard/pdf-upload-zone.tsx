@@ -1,11 +1,13 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import useSWR from 'swr'
 import { AlertCircle, CheckCircle2, FileText, Loader2, UploadCloud, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { usePdfUpload } from '@/hooks/use-pdf-upload'
-import { formatBytes, MAX_PDF_SIZE_BYTES } from '@/lib/pdf/file-utils'
+import { formatBytes } from '@/lib/pdf/file-utils'
+import { pdfService } from '@/services/pdf.service'
 import { cn } from '@/lib/utils'
 
 function FileSummary({ name, size }: { name: string; size: number }) {
@@ -25,7 +27,8 @@ function FileSummary({ name, size }: { name: string; size: number }) {
 export function PdfUploadZone() {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragActive, setDragActive] = useState(false)
-  const { state, upload, cancel, reset, openLocalPreview } = usePdfUpload()
+  const { data: config } = useSWR('pdf-config', pdfService.getConfig, { shouldRetryOnError: false })
+  const { state, upload, cancel, reset, openLocalPreview } = usePdfUpload(config?.maxFileSize)
   const busy = state.status === 'uploading' || state.status === 'success'
 
   function handleFiles(files: FileList | null) {
@@ -40,7 +43,7 @@ export function PdfUploadZone() {
           Upload a PDF
         </h2>
         <p className="text-sm text-muted-foreground">
-          One file at a time, up to {formatBytes(MAX_PDF_SIZE_BYTES)}.
+          {config ? `One file at a time, up to ${formatBytes(config.maxFileSize)}.` : 'One PDF file at a time.'}
         </p>
       </div>
 

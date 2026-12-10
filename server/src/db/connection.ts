@@ -25,3 +25,9 @@ export async function disconnectFromDatabase() {
   connectionPromise = null
   if (mongoose.connection.readyState !== 0) await mongoose.disconnect()
 }
+
+/** Gives infrastructure code access to the MongoDB database behind Mongoose. */
+export function getDatabase() {
+  if (!mongoose.connection.db) throw new Error('MongoDB is not connected.')
+  return mongoose.connection.db
+}

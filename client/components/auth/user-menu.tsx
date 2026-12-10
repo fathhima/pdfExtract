@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ChevronDown, LayoutDashboard, LogOut } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -37,7 +36,6 @@ export function UserAvatar({ user, className }: { user: AuthUser; className?: st
 }
 
 export function UserMenu() {
-  const router = useRouter()
   const { user, signOut, isDevelopmentSession } = useAuth()
   if (!user) return null
 
@@ -72,7 +70,6 @@ export function UserMenu() {
           variant="destructive"
           onClick={async () => {
             await signOut('/')
-            router.push('/')
           }}
         >
           <LogOut aria-hidden="true" />
