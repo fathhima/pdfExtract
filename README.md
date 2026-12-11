@@ -4,9 +4,7 @@ Upload a PDF, preview its pages, and select and reorder the pages you want to ke
 
 ## Live demo
 
-The hosted link will be added after deployment.
-
-<!-- [Open pdfExtract](https://your-app-url) -->
+[Open pdfExtract](https://pdfextract.kalaaa.in/)
 
 ## Run locally
 
@@ -72,16 +70,16 @@ Screenshots will be added after deployment.
 
 ### Landing page
 
-<!-- ![Landing page with Google sign-in](docs/screenshots/landing-page.png) -->
+![Landing page with Google sign-in](docs/screenshots/pdfExtract 1.png)
 
 ### Upload dashboard
 
-<!-- ![Dashboard with the PDF upload area](docs/screenshots/upload-dashboard.png) -->
+![Dashboard with the PDF upload area](docs/screenshots/pdfExtract 2.png)
 
 ### Editor with selected pages
 
-<!-- ![PDF editor showing page thumbnails and reordered selections](docs/screenshots/editor.png) -->
+![PDF editor showing page thumbnails and reordered selections](docs/screenshots/pdfExtract 3.png)
 
 ### PDF ready to download
 
-<!-- ![Generated PDF ready to download](docs/screenshots/download-ready.png) -->
+![Generated PDF ready to download](docs/screenshots/pdfExtract 4.png)
