@@ -19,6 +19,13 @@ export async function buildApp() {
     credentials: true,
     methods: ['GET', 'POST', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept'],
+    exposedHeaders: ['Content-Disposition'],
+  })
+  // Cookies are shared across subdomains, so reject cross-origin mutations.
+  app.addHook('onRequest', async (request, reply) => {
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method) && request.headers.origin !== env.CORS_ORIGIN) {
+      return reply.status(403).send({ message: 'Request origin is not allowed.', code: 'INVALID_ORIGIN' })
+    }
   })
   await app.register(multipart, {
     limits: {
