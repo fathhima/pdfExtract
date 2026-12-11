@@ -68,16 +68,16 @@ The API runs on port `3001`. To check that it is running, open [http://localhost
 
 ### Landing page
 
-![Landing page with Google sign-in](docs/screenshots/pdfextract 1.png)
+![Landing page with Google sign-in](docs/screenshots/pdfextract%201.png)
 
 ### Upload dashboard
 
-![Dashboard with the PDF upload area](docs/screenshots/pdfextract 2.png)
+![Dashboard with the PDF upload area](docs/screenshots/pdfextract%202.png)
 
 ### Editor with selected pages
 
-![PDF editor showing page thumbnails and reordered selections](docs/screenshots/pdfextract 3.png)
+![PDF editor showing page thumbnails and reordered selections](docs/screenshots/pdfextract%203.png)
 
 ### PDF ready to download
 
-![Generated PDF ready to download](docs/screenshots/pdfextract 4.png)
+![Generated PDF ready to download](docs/screenshots/pdfextract%204.png)
